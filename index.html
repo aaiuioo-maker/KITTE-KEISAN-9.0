@@ -394,6 +394,33 @@ body.tut #tut { display: flex; }
 #tut .row2 #tutEnd { flex: 0 0 auto; padding: 7px 10px; background: #d97757; border-color: #d97757; }
 #tut .credit { font-size: 10px; color: #8e8e93; margin-top: 4px; text-align: right; }
 #tut .row2 #tutNo { flex: 0 0 auto; font-size: 11px; color: #8e8e93; padding: 0 4px; }
+/* === 保存と、保存した一覧 === */
+.label-btns { display: flex; gap: 6px; }
+.save-btn, .list-btn { font-family: var(--font); font-size: 12px; font-weight: 700; background: none; border-radius: 6px; padding: 4px 9px; cursor: pointer; white-space: nowrap; }
+.save-btn { color: var(--accent); border: 1px solid rgba(77,204,136,0.45); }
+.list-btn { color: #6ab0ff; border: 1px solid rgba(106,176,255,0.45); }
+.save-btn:active, .list-btn:active { opacity: 0.5; }
+body.tut .save-btn, body.tut .list-btn { pointer-events: none; opacity: 0.4; }   /* 使い方の例の数字は保存させない */
+#savedBox { position: fixed; inset: 0; z-index: 500; display: none; flex-direction: column; background: var(--app-bg); padding: calc(10px + env(safe-area-inset-top)) 14px 0; }
+#savedBox.show { display: flex; }
+.sv-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-bottom: 10px; border-bottom: 1px solid var(--border2); width: 100%; max-width: 480px; margin: 0 auto; }
+.sv-head h2 { font-size: 17px; font-weight: 900; color: var(--gold); }
+.sv-close { font-size: 14px; font-weight: 700; color: #000; background: #f0f0f0; border: none; border-radius: 8px; padding: 9px 16px; cursor: pointer; }
+#savedList { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; width: 100%; max-width: 480px; margin: 0 auto; padding: 12px 0 calc(20px + env(safe-area-inset-bottom)); }
+.sv-item { background: var(--app-bg2); border: 1px solid var(--border2); border-radius: var(--radius); padding: 12px; margin-bottom: 10px; }
+.sv-top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.sv-date { font-size: 13px; color: #bbb; }
+.sv-total { font-size: 24px; font-weight: 900; color: var(--green); white-space: nowrap; }
+.sv-detail { font-size: 15px; line-height: 1.6; color: var(--text); margin: 4px 0 8px; overflow-wrap: anywhere; }
+.sv-name { width: 100%; font-family: var(--font); font-size: 16px; color: var(--text); background: #0a1628; border: 1px solid #1e3a5f; border-radius: 8px; padding: 8px 10px; }
+.sv-name::placeholder { color: #8a94a5; }
+.sv-btns { display: flex; gap: 8px; margin-top: 8px; }
+.sv-btns button { font-size: 14px; font-weight: 700; border-radius: 8px; padding: 10px; cursor: pointer; }
+.sv-open { flex: 1; background: var(--accent); color: #000; border: none; }
+.sv-del { background: none; color: var(--red); border: 1px solid rgba(255,107,107,0.4); }
+.sv-empty { font-size: 14px; line-height: 1.8; color: #bbb; text-align: center; padding: 40px 0; }
+#svToast { position: fixed; left: 50%; bottom: calc(28px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 600; width: max-content; max-width: 88vw; background: #f0f0f0; color: #111; font-size: 14px; font-weight: 700; text-align: center; border-radius: 10px; padding: 11px 16px; opacity: 0; pointer-events: none; transition: opacity 0.2s; }
+#svToast.show { opacity: 1; }
 #ccMovie .ccm-close { padding: 11px; border-radius: 10px; border: none; background: #f8f8f8; color: #0b1120; font: 700 14px -apple-system, "Hiragino Sans", sans-serif; cursor: pointer; }
 </style>
 </head>
@@ -620,7 +647,11 @@ body.tut #tut { display: flex; }
     <div class="breakdown-scroll">
       <div class="section-label-row">
         <div class="section-label" style="margin:0;">内訳</div>
-        <button class="inline-reset-btn" onclick="resetCount()">クリア</button>
+        <div class="label-btns">
+          <button class="save-btn" onclick="saveNow('count')">💾 保存</button>
+          <button class="list-btn" onclick="openSaved('count')">📂 一覧<span id="sv-n-count"></span></button>
+          <button class="inline-reset-btn" onclick="resetCount()">クリア</button>
+        </div>
       </div>
       <div class="breakdown-list" id="breakdown-list">
         <div class="empty-hint">まだ追加されていません</div>
@@ -646,7 +677,11 @@ body.tut #tut { display: flex; }
     <div class="calc-screen">
       <div class="section-label-row">
         <div class="section-label" style="margin:0;">必要枚数を計算</div>
-        <button class="inline-reset-btn" onclick="resetCalc()">クリア</button>
+        <div class="label-btns">
+          <button class="save-btn" onclick="saveNow('need')">💾 保存</button>
+          <button class="list-btn" onclick="openSaved('need')">📂 一覧<span id="sv-n-need"></span></button>
+          <button class="inline-reset-btn" onclick="resetCalc()">クリア</button>
+        </div>
       </div>
       <div class="calc-card">
         <div class="calc-card-title">★ 金額と切手額面を入力</div>
@@ -678,6 +713,16 @@ body.tut #tut { display: flex; }
     </div>
   </div>
 </div>
+
+<!-- ===== 保存した一覧 ===== -->
+<div id="savedBox" role="dialog" aria-modal="true" aria-labelledby="savedTitle">
+  <div class="sv-head">
+    <h2 id="savedTitle"></h2>
+    <button class="sv-close" type="button" onclick="closeSaved()">とじる</button>
+  </div>
+  <div id="savedList"></div>
+</div>
+<div id="svToast" role="status"></div>
 
 
 <script>
@@ -1029,21 +1074,26 @@ function refreshCalcBtn(mode){
   document.getElementById('btn-calc-'+mode).textContent = v;
 }
 
+// ぴったりにする組み合わせ [[額面, 枚数], ...]
+function calcParts(total, den){
+  var main = Math.floor(total / den);
+  var rest = total - main * den;
+  var parts = [];
+  if(main > 0) parts.push([den, main]);
+  FILL_DENOMS.forEach(function(d){
+    if(d === den) return;
+    var n = Math.floor(rest / d);
+    if(n > 0){ parts.push([d, n]); rest -= d * n; }
+  });
+  return parts;
+}
 function execCalc(){
   if(!calcTotal || !calcDen){ playCancel(); return; }
   playConfirm();
   // オーバーしないで、ぴったりにする組み合わせ（選んだ切手をなるべく多く使い、残りをほかの切手で埋める）
   var ex = document.getElementById('result-exact');
   {
-    var main = Math.floor(calcTotal / calcDen);
-    var rest = calcTotal - main * calcDen;
-    var parts = [];
-    if(main > 0) parts.push([calcDen, main]);
-    FILL_DENOMS.forEach(function(d){
-      if(d === calcDen) return;
-      var n = Math.floor(rest / d);
-      if(n > 0){ parts.push([d, n]); rest -= d * n; }
-    });
+    var parts = calcParts(calcTotal, calcDen);
     var h = '<div class="exact-title">★ ぴったり '+calcTotal.toLocaleString()+'円にするなら</div>';
     var cnt = 0;
     parts.forEach(function(p){
@@ -1083,6 +1133,123 @@ function resetCount(){ playCancel(); clearCount(); }
 function resetCalc(){ playCancel(); clearCalc(); }
 // 右上のリセットは両方のタブをまとめてリセット
 function resetAll(){ playCancel(); clearCount(); clearCalc(); }
+
+/* ===== 保存と、保存した一覧 =====
+   この端末の中（localStorage）に、枚数カウントと必要枚数計算を別々に残す。新しいものが先頭。
+   1件 = { id: 保存した時刻, name: メモ, stamps: [{den,count}] } または { id, name, total, den }
+   「クリア」「リセット」では消えない。消すのは一覧の「消す」だけ */
+var SAVE_KEY = { count: 'kitteSavedCount', need: 'kitteSavedNeed' };
+var savedMode = 'count';
+function loadSaved(mode){
+  try{ var a = JSON.parse(localStorage.getItem(SAVE_KEY[mode]) || '[]'); return Array.isArray(a) ? a : []; }catch(e){ return []; }
+}
+function storeSaved(mode, list){
+  try{ localStorage.setItem(SAVE_KEY[mode], JSON.stringify(list)); }
+  catch(e){ toast('保存できませんでした'); return false; }
+  showSavedCount();
+  return true;
+}
+function showSavedCount(){
+  ['count','need'].forEach(function(m){
+    var n = loadSaved(m).length;
+    document.getElementById('sv-n-'+m).textContent = n ? ' '+n : '';
+  });
+}
+var toastTimer = null;
+function toast(msg){
+  var t = document.getElementById('svToast');
+  t.textContent = msg; t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function(){ t.classList.remove('show'); }, 2000);
+}
+// 中身が同じかどうかを比べるための文字
+function savedBody(mode, r){
+  return mode==='count' ? r.stamps.map(function(s){ return s.den+'x'+s.count; }).join() : r.total+'/'+r.den;
+}
+// いま画面に出ている計算。保存できるものがなければ null
+function currentRecord(mode){
+  if(mode==='count') return stamps.length ? { stamps: stamps.map(function(s){ return { den: s.den, count: s.count }; }) } : null;
+  return document.getElementById('result-card').classList.contains('show') ? { total: calcTotal, den: calcDen } : null;
+}
+function saveNow(mode){
+  var r = currentRecord(mode);
+  if(!r){ playCancel(); toast(mode==='count' ? '先に切手を追加してください' : '先に「計算する」を押してください'); return; }
+  var list = loadSaved(mode), now = Date.now();
+  // 同じ日に同じ中身を続けて押したときは、2つにしない
+  if(list[0] && savedBody(mode, list[0])===savedBody(mode, r) && new Date(list[0].id).toDateString()===new Date(now).toDateString()){
+    playTick(); toast('もう保存してあります'); return;
+  }
+  r.id = list[0] ? Math.max(now, list[0].id + 1) : now;
+  r.name = '';
+  list.unshift(r);
+  if(storeSaved(mode, list)){ playConfirm(); toast('保存しました。「一覧」で見られます'); }
+}
+function openSaved(mode){
+  playTick();
+  savedMode = mode;
+  document.getElementById('savedTitle').textContent = mode==='count' ? '📂 保存した枚数カウント' : '📂 保存した必要枚数計算';
+  drawSaved();
+  document.getElementById('savedList').scrollTop = 0;
+  document.getElementById('savedBox').classList.add('show');
+}
+function closeSaved(){ playTick(); document.getElementById('savedBox').classList.remove('show'); }
+function savedDate(ms){
+  var d = new Date(ms);
+  return d.getFullYear()+'年'+(d.getMonth()+1)+'月'+d.getDate()+'日（'+'日月火水木金土'[d.getDay()]+'）'+d.getHours()+':'+('0'+d.getMinutes()).slice(-2);
+}
+function drawSaved(){
+  var mode = savedMode, box = document.getElementById('savedList'), list = loadSaved(mode);
+  box.textContent = '';
+  function add(parent, tag, cls, text){
+    var e = document.createElement(tag); e.className = cls;
+    if(text) e.textContent = text;
+    parent.appendChild(e); return e;
+  }
+  if(!list.length){ add(box, 'div', 'sv-empty', 'まだ保存したものがありません。「💾 保存」を押すと、ここに並びます。'); return; }
+  list.forEach(function(r){
+    var parts = mode==='count' ? r.stamps.map(function(s){ return [s.den, s.count]; }) : calcParts(r.total, r.den);
+    var sum = 0, cnt = 0;
+    parts.forEach(function(p){ sum += p[0]*p[1]; cnt += p[1]; });
+    var it = add(box, 'div', 'sv-item'), top = add(it, 'div', 'sv-top');
+    add(top, 'div', 'sv-date', savedDate(r.id));
+    add(top, 'div', 'sv-total', sum.toLocaleString()+'円');
+    add(it, 'div', 'sv-detail', parts.map(function(p){ return p[0].toLocaleString()+'円×'+p[1]+'枚'; }).join('、')+'（合わせて'+cnt+'枚）');
+    var name = add(it, 'input', 'sv-name');
+    name.type = 'text'; name.maxLength = 40; name.placeholder = 'メモ（書かなくてもOK）'; name.value = r.name || '';
+    name.setAttribute('aria-label', 'メモ');
+    name.oninput = function(){
+      var l = loadSaved(mode);
+      l.forEach(function(x){ if(x.id===r.id) x.name = name.value; });
+      storeSaved(mode, l);
+    };
+    var btns = add(it, 'div', 'sv-btns');
+    add(btns, 'button', 'sv-open', '画面に出す').onclick = function(){ showSaved(mode, r); };
+    add(btns, 'button', 'sv-del', '消す').onclick = function(){
+      if(!confirm('この保存を消しますか？（もとにもどせません）')) return;
+      playDelete();
+      storeSaved(mode, loadSaved(mode).filter(function(x){ return x.id!==r.id; }));
+      drawSaved();
+    };
+  });
+}
+// 保存したものを、もとの計算の画面にもどす
+function showSaved(mode, r){
+  var cur = currentRecord(mode);
+  var kept = !cur || loadSaved(mode).some(function(x){ return savedBody(mode, x)===savedBody(mode, cur); });
+  if(!kept && !confirm('いまの計算はまだ保存していません。入れかえていいですか？')) return;
+  if(mode==='count'){
+    clearCountInputs();
+    stamps = r.stamps.map(function(s){ return { den: s.den, count: s.count }; });
+    render(); playConfirm();
+  } else {
+    clearCalc();
+    calcTotal = r.total; calcDen = r.den;
+    ['total','den'].forEach(function(m){ document.getElementById('btn-calc-'+m).className = 'calc-np-btn active'; refreshCalcBtn(m); });
+    execCalc();
+  }
+  document.getElementById('savedBox').classList.remove('show');
+}
+showSavedCount();
 
 // =============================================================
 // キャラクターのいろいろな動き（見本ページ https://claude.ai/artifact/L4sFgs3LjxX7Rcd4s6ugBM と同じもの）
